@@ -88,6 +88,8 @@ Después abre `http://localhost:8000` en el navegador.
 
 El botón **Modo claro / Modo oscuro** (arriba a la derecha) alterna el tema. Por defecto el juego arranca en modo oscuro y la elección se guarda en `localStorage`.
 
+El selector **Skin** del panel lateral cambia la apariencia del tablero sin recargar: **Retro** (colores planos, sigue el tema claro/oscuro), **Neón** (fondo negro con brillo), **Pastel** (colores suaves y bordes redondeados) y **Pixel art** (textura de píxeles en cada bloque). La preferencia se guarda en `localStorage` (`tetris.skin`).
+
 ---
 
 ## Cómo funciona

@@ -225,3 +225,13 @@ kbd {
 #theme-toggle:hover {
   border-color: var(--value);
 }
+
+/* ---- Selector de skin ---- */
+#skin-select {
+  background: var(--kbd-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 13px;
+}

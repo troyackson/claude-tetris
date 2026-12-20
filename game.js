@@ -52,6 +52,7 @@ const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
 const themeToggle = document.getElementById('theme-toggle');
+const skinSelect = document.getElementById('skin-select');
 
 let theme = 'dark';
 let themeColors = { grid: '#22222e', highlight: 'rgba(255,255,255,0.12)' };
@@ -172,20 +173,114 @@ function updateHUD() {
   levelEl.textContent = level;
 }
 
+// ---- Skins ----
+// Cada skin: { colors[8], boardBg (null = fondo CSS), gridColor (null = tema), drawBlock }.
+// Retro respeta el tema claro/oscuro (COLORS/COLORS_LIGHT + themeColors).
+// Neon/Pastel/Pixel usan su propia paleta y fondo en el canvas e ignoran claro/oscuro
+// en el tablero; el resto de la página sí sigue el tema.
+function roundedRectPath(context, x, y, w, h, r) {
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.arcTo(x + w, y, x + w, y + h, r);
+  context.arcTo(x + w, y + h, x, y + h, r);
+  context.arcTo(x, y + h, x, y, r);
+  context.arcTo(x, y, x + w, y, r);
+  context.closePath();
+}
+
+const SKINS = {
+  retro: {
+    colors: null, // depende del tema
+    boardBg: null,
+    gridColor: null,
+    drawBlock(context, x, y, colorIndex, size, alpha) {
+      const color = (theme === 'light' ? COLORS_LIGHT : COLORS)[colorIndex];
+      context.globalAlpha = alpha ?? 1;
+      context.fillStyle = color;
+      context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
+      // highlight
+      context.fillStyle = themeColors.highlight;
+      context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+      context.globalAlpha = 1;
+    },
+  },
+  neon: {
+    colors: [null, '#00f0ff', '#ffee00', '#d400ff', '#39ff14', '#ff1744', '#448aff', '#ff9100'],
+    boardBg: '#000000',
+    gridColor: '#1a1a2a',
+    drawBlock(context, x, y, colorIndex, size, alpha) {
+      const color = this.colors[colorIndex];
+      context.save();
+      context.globalAlpha = alpha ?? 1;
+      context.shadowColor = color;
+      context.shadowBlur = 14;
+      context.fillStyle = color;
+      context.fillRect(x * size + 3, y * size + 3, size - 6, size - 6);
+      context.shadowBlur = 0;
+      context.fillStyle = 'rgba(255,255,255,0.35)';
+      context.fillRect(x * size + 3, y * size + 3, size - 6, 3);
+      context.restore(); // restaura shadowBlur y globalAlpha
+    },
+  },
+  pastel: {
+    colors: [null, '#a8e6ef', '#fff1a8', '#d8b4f0', '#b8e6b8', '#f5b5b5', '#b5d3f5', '#ffd3a3'],
+    boardBg: '#fdf6f0',
+    gridColor: '#f1e6dc',
+    drawBlock(context, x, y, colorIndex, size, alpha) {
+      context.save();
+      context.globalAlpha = alpha ?? 1;
+      context.fillStyle = this.colors[colorIndex];
+      roundedRectPath(context, x * size + 2, y * size + 2, size - 4, size - 4, 7);
+      context.fill();
+      context.fillStyle = 'rgba(255,255,255,0.45)';
+      roundedRectPath(context, x * size + 6, y * size + 5, size - 12, 4, 2);
+      context.fill();
+      context.restore();
+    },
+  },
+  pixel: {
+    colors: [null, '#29adff', '#ffec27', '#b45cff', '#00e436', '#ff004d', '#4f6bff', '#ffa300'],
+    boardBg: '#1d1d1d',
+    gridColor: '#2a2a2a',
+    drawBlock(context, x, y, colorIndex, size, alpha) {
+      const px = x * size, py = y * size, t = 3;
+      context.save();
+      context.globalAlpha = alpha ?? 1;
+      context.fillStyle = this.colors[colorIndex];
+      context.fillRect(px + 1, py + 1, size - 2, size - 2);
+      // textura de tablero de ajedrez (cuadros de 3px)
+      context.fillStyle = 'rgba(255,255,255,0.22)';
+      for (let i = 2; i < size - 2 - t + 1; i += t)
+        for (let j = 2; j < size - 2 - t + 1; j += t)
+          if (((i - 2) / t + (j - 2) / t) % 2 === 0)
+            context.fillRect(px + i, py + j, t, t);
+      // borde oscuro
+      context.strokeStyle = 'rgba(0,0,0,0.85)';
+      context.lineWidth = 2;
+      context.strokeRect(px + 1, py + 1, size - 2, size - 2);
+      context.restore();
+    },
+  },
+};
+
+let skin = 'retro';
+
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
-  const color = (theme === 'light' ? COLORS_LIGHT : COLORS)[colorIndex];
-  context.globalAlpha = alpha ?? 1;
-  context.fillStyle = color;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
-  context.fillStyle = themeColors.highlight;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
-  context.globalAlpha = 1;
+  SKINS[skin].drawBlock(context, x, y, colorIndex, size, alpha);
+}
+
+function paintBackground(context, w, h) {
+  context.clearRect(0, 0, w, h);
+  const bg = SKINS[skin].boardBg;
+  if (bg) {
+    context.fillStyle = bg;
+    context.fillRect(0, 0, w, h);
+  }
 }
 
 function drawGrid() {
-  ctx.strokeStyle = themeColors.grid;
+  ctx.strokeStyle = SKINS[skin].gridColor || themeColors.grid;
   ctx.lineWidth = 0.5;
   for (let c = 1; c < COLS; c++) {
     ctx.beginPath();
@@ -202,7 +297,7 @@ function drawGrid() {
 }
 
 function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  paintBackground(ctx, canvas.width, canvas.height);
   drawGrid();
 
   // board
@@ -225,7 +320,7 @@ function draw() {
 
 function drawNext() {
   const NB = 30;
-  nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+  paintBackground(nextCtx, nextCanvas.width, nextCanvas.height);
   const shape = next.shape;
   const offX = Math.floor((4 - shape[0].length) / 2);
   const offY = Math.floor((4 - shape.length) / 2);
@@ -294,6 +389,21 @@ function loadTheme() {
   try { return localStorage.getItem('theme'); } catch (e) { return null; }
 }
 
+// ---- Skins: selección y persistencia ----
+function applySkin(name, persist) {
+  skin = Object.prototype.hasOwnProperty.call(SKINS, name) ? name : 'retro';
+  skinSelect.value = skin;
+  if (persist) {
+    try { localStorage.setItem('tetris.skin', skin); } catch (e) { /* almacenamiento no disponible */ }
+  }
+  // El loop no corre en pausa / game over: repintar una vez
+  if (current && next) { draw(); drawNext(); }
+}
+
+function loadSkin() {
+  try { return localStorage.getItem('tetris.skin'); } catch (e) { return null; }
+}
+
 function init() {
   board = createBoard();
   score = 0;
@@ -313,6 +423,7 @@ function init() {
 }
 
 document.addEventListener('keydown', e => {
+  if (e.target === skinSelect) return; // el selector con foco no controla el juego
   if (e.code === 'KeyP') { togglePause(); return; }
   if (paused || gameOver) return;
   switch (e.code) {
@@ -345,4 +456,10 @@ themeToggle.addEventListener('click', () => {
 });
 
 applyTheme(loadTheme() === 'light' ? 'light' : 'dark', false);
+
+skinSelect.addEventListener('change', () => {
+  applySkin(skinSelect.value, true);
+  skinSelect.blur(); // evita que flechas/Espacio cambien el selector
+});
+applySkin(loadSkin(), false);
 init();
